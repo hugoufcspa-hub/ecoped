@@ -96,7 +96,7 @@ summary{font:800 1rem var(--titulo);cursor:pointer}
 <div class="card">
 <h2>Criança</h2>
 <div class="campos">
-<label>Data de nascimento<input id="nasc" type="date"></label>
+<label>Data de nascimento<input id="nasc" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off"></label>
 <label>Sexo<select id="sexo"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></label>
 <label>Altura (cm)<input id="altura" type="number" min="30" max="230" step="0.5" inputmode="decimal"></label>
 </div>
@@ -120,11 +120,26 @@ summary{font:800 1rem var(--titulo);cursor:pointer}
 </main>
 <script>
 const $=i=>document.getElementById(i), f=n=>n.toFixed(1).replace('.',',');
+// Data digitada (dd/mm/aaaa). null = incompleta; false = data que não existe.
+function nascimento(){
+  const v=$('nasc').value;if(v.length<10)return null;
+  const [d,m,a]=v.split('/').map(Number),x=new Date(Date.UTC(a,m-1,d));
+  return a>=1900&&x.getUTCDate()===d&&x.getUTCMonth()===m-1?x:false;
+}
+// põe as barras enquanto se digita; "5/3/" vira "05/03/"
+$('nasc').addEventListener('input',e=>{
+  const c=e.target;
+  const v=c.value.replace(/[.\- ]/g,'/').replace(/^(\d)\//,'0$1/').replace(/^(\d\d\/)(\d)\//,'$10$2/');
+  const n=v.replace(/\D/g,'').slice(0,8);
+  let s=[n.slice(0,2),n.slice(2,4),n.slice(4)].filter(Boolean).join('/');
+  if(v.endsWith('/')&&(n.length===2||n.length===4))s+='/';
+  c.value=s;
+});
 // Idade em meses: meses completos, +0,5 se já passaram dias além deles. null = falta data; -1 = data inválida.
 function partes(){
-  const n=$('nasc').valueAsDate,h=new Date(),e=new Date(Date.UTC(h.getFullYear(),h.getMonth(),h.getDate()));
-  if(!n)return null;
-  if(e<n)return -1;
+  const n=nascimento(),h=new Date(),e=new Date(Date.UTC(h.getFullYear(),h.getMonth(),h.getDate()));
+  if(n===null)return null;
+  if(!n||e<n)return -1;
   const soma=k=>{const d=new Date(n);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+k);
     const fim=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
     d.setUTCDate(Math.min(n.getUTCDate(),fim));return d};
@@ -135,7 +150,7 @@ function partes(){
 function idade(){const p=partes();return p===null?null:p===-1?-1:p.m+(p.d?.5:0)}
 function mostraIdade(){
   const p=partes();
-  $('o-idade').innerHTML=p===null?'':p===-1?'<span class="no">A data de nascimento está no futuro.</span>':
+  $('o-idade').innerHTML=p===null?'':p===-1?'<span class="no">Confira a data de nascimento.</span>':
     `Idade: <strong>${Math.floor(p.m/12)} a ${p.m%12} m ${p.d} d</strong>`;
 }
 // Radiology Assistant. Limites superiores em meses (m), valores em cm: [até, esperado, inferior, superior]
@@ -235,7 +250,7 @@ apendice:[['Aumentado','apendicite. Diferenciais: hiperplasia linfoide, fibrose 
 const dif=h=>h.replace(/(<section class="card orgao (\w+)">[\s\S]*?)<\/section>/g,(x,corpo,o)=>`${corpo}<details class="dif"><summary>Se alterado</summary>${PAT[o].map(([a,b])=>`<p><strong>${a}:</strong> ${b}</p>`).join('')}</details></section>`);
 let ultimo='';
 function calc(){
-  const n=$('nasc').value;if(ultimo&&n!==ultimo)for(const k in MED)delete MED[k];ultimo=n;
+  const n=$('nasc').value.length===10?$('nasc').value:'';if(ultimo&&n!==ultimo)for(const k in MED)delete MED[k];ultimo=n;
   mostraIdade();
   const sx=$('sexo').value;let s='';
   s+=orgao('figado','Fígado','lobo direito, linha hemiclavicular, cm',false,({m,rn})=>{
@@ -292,7 +307,6 @@ function calc(){
     const [lo,me,hi]=TE[anos].map(v=>v*.523/.71);const v=tri(n2(lo),n2(me),n2(hi));return {v,med:lados('mL',pad(v))}});
   s+=monta('piloro','Piloro','lactentes · mm',[['Parede, normal','&lt; 3'],['Canal, normal','&lt; 17']],'',[['p','Parede','mm',menor(3,'Espessada')],['c','Canal','mm',menor(17,'Alongado')]]);
   s+=monta('apendice','Apêndice','diâmetro, mm',[['Normal até','6']],'',um('mm',ate(6)));
-  if(idade()<0)s+='<p class="mut no">A data de nascimento está no futuro.</p>';
   $('res').innerHTML=dif(s);
   document.querySelectorAll('[data-med]').forEach(el=>{el.value=MED[el.id]||'';avalia(el)});
 }

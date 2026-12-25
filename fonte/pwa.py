@@ -34,6 +34,43 @@ cabeca = '''<title>EcoPed</title>
 t, n = re.subn(r'<title>.*?</title>', lambda m: cabeca, t, count=1)
 assert n == 1
 t = t.replace('</body>', "<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>\n</body>")
+# quadro de instalação: só no site, some quando o app já está instalado
+quadro = """<div class="card" id="instalar" hidden>
+<h2>Instalar no celular</h2>
+<button type="button" id="b-instalar">Clique aqui para instalar</button>
+<ol id="passos" hidden></ol>
+<p class="mut" id="nota" hidden></p>
+</div>
+"""
+estilo = """<style>
+#instalar{border:2px solid var(--ac)}#instalar[hidden]{display:none}
+#b-instalar{display:block;width:100%;min-height:54px;margin-top:10px;border:0;border-radius:14px;background:linear-gradient(135deg,#0c7f7b,#3652c9);color:#fff;font:800 1.1rem var(--titulo);cursor:pointer}
+#passos{margin:14px 0 0;padding-left:22px}#passos li{margin-top:8px}#passos svg{width:20px;height:20px;vertical-align:-4px}
+</style>
+"""
+roteiro = """<script>
+(()=>{
+  const q=document.getElementById('instalar'),b=document.getElementById('b-instalar'),p=document.getElementById('passos'),n=document.getElementById('nota');
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
+  q.hidden=false;
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+  const and=/Android/.test(navigator.userAgent);
+  const seta='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="quadrado com seta para cima"><path d="M12 3v12M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>';
+  const mostra=(itens,obs)=>{p.innerHTML=itens.map(i=>'<li>'+i+'</li>').join('');p.hidden=false;n.textContent=obs;n.hidden=false};
+  b.addEventListener('click',async()=>{
+    const pedido=window.pedidoInstalar;
+    if(pedido){window.pedidoInstalar=null;pedido.prompt();await pedido.userChoice;return}
+    if(ios)mostra(['Toque em <strong>Compartilhar</strong> '+seta+' (na barra do navegador; às vezes dentro do menu <strong>⋯</strong>).','Role e toque em <strong>Adicionar à Tela de Início</strong>.','Toque em <strong>Adicionar</strong>. Pronto, o ícone aparece na tela.'],'A Apple não deixa um botão instalar sozinho. Se a opção não aparecer, abra este link no Safari.');
+    else if(and)mostra(['Toque no menu <strong>⋮</strong> do navegador.','Toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.','Confirme. O ícone aparece na tela.'],'Se a opção não aparecer, abra este link no Chrome.');
+    else mostra(['Abra este mesmo link no seu celular.','Toque em <strong>Clique aqui para instalar</strong>.'],location.href);
+  });
+  addEventListener('appinstalled',()=>{b.hidden=true;p.hidden=true;n.textContent='Instalado. Abra pelo ícone EcoPed na tela do celular.';n.hidden=false});
+})();
+</script>
+"""
+antes = "<script>addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.pedidoInstalar=e});</script>\n"
+assert t.count('</header>') == 1 and t.count('</head>') == 1
+t = t.replace('</head>', estilo + antes + '</head>').replace('</header>', '</header>\n' + quadro).replace('</body>', roteiro + '</body>')
 open('index.html', 'w', encoding='utf-8').write(t)
 
 # ícones: fundo com a própria logo desfocada, para não sobrar canto transparente

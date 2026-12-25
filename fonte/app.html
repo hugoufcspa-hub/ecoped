@@ -27,7 +27,7 @@ input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{o
 #o-idade:not(:empty){margin-top:12px}
 #res{display:flex;flex-direction:column;gap:12px}
 .orgao{--c:var(--rim);border-left:6px solid var(--c)}.figado{--c:var(--figado)}.via{--c:var(--via)}.baco{--c:var(--baco)}.pelve{--c:var(--pelve)}.tireoide{--c:var(--via)}.ovario{--c:var(--apendice)}.utero{--c:var(--baco)}.testiculo{--c:var(--pelve)}.piloro{--c:var(--piloro)}.apendice{--c:var(--apendice)}
-.duas{grid-template-columns:1fr 1fr}.puberdade{margin-top:14px;padding:12px;border-radius:12px;border:2px solid var(--no)}.puberdade h3{margin:0;color:var(--no)}.puberdade ul{margin:8px 0 0;padding-left:18px}.valores .alt{border:2px solid var(--line);border-radius:12px;padding:6px 0}.valores strong small{font-size:.9rem}h3{font-size:.9rem;margin:14px 0 0}h3+.valores{margin-top:6px}
+.valores.duas{grid-template-columns:1fr 1fr}#nova{align-self:end;height:46px;border:2px solid var(--ac);border-radius:10px;background:none;color:var(--ac);font:800 1rem var(--titulo);cursor:pointer}#nova[hidden]{display:none}.puberdade{margin-top:14px;padding:12px;border-radius:12px;border:2px solid var(--no)}.puberdade h3{margin:0;color:var(--no)}.puberdade ul{margin:8px 0 0;padding-left:18px}.valores .alt{border:2px solid var(--line);border-radius:12px;padding:6px 0}.valores strong small{font-size:.9rem}h3{font-size:.9rem;margin:14px 0 0}h3+.valores{margin-top:6px}
 .topo{display:flex;align-items:center;gap:10px}.topo h2{color:var(--c)}.topo svg{width:34px;height:34px;flex:none;color:var(--c)}
 .valores{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;margin-top:12px;text-align:center;align-items:end;font-variant-numeric:tabular-nums}
 .valores span{display:block;font-size:.8rem;color:var(--mut)}
@@ -56,7 +56,8 @@ summary{font:800 1rem var(--titulo);cursor:pointer}
 <div class="campos">
 <label>Data de nascimento<input id="nasc" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off"></label>
 <label>Sexo<select id="sexo"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></label>
-<label>Altura (cm)<input id="altura" type="number" min="30" max="230" step="0.5" inputmode="decimal"></label>
+<label>Altura (cm)<input id="altura" type="text" maxlength="6" inputmode="decimal" autocomplete="off"></label>
+<button type="button" id="nova" hidden>Nova criança</button>
 </div>
 <div id="o-idade" aria-live="polite"></div>
 </div>
@@ -97,6 +98,11 @@ $('nasc').addEventListener('input',e=>{
   if(v.endsWith('/')&&(n.length===2||n.length===4))s+='/';
   c.value=s;
 });
+// Altura em cm: aceita vírgula e metros (1,35). null = vazia; NaN = não é número.
+function altura(){
+  const v=$('altura').value.trim().replace(',','.');if(!v)return null;
+  const n=/^\d+\.?\d*$/.test(v)?Number(v):NaN;return n>0&&n<2.5?n*100:n;
+}
 // Idade em meses: meses completos, +0,5 se já passaram dias além deles. null = falta data; -1 = data inválida.
 function partes(){
   const n=nascimento(),h=new Date(),e=new Date(Date.UTC(h.getFullYear(),h.getMonth(),h.getDate()));
@@ -216,7 +222,7 @@ piloro:[['Espessado ou alongado','estenose hipertrófica do piloro. Diferencial:
 apendice:[['Aumentado','apendicite. Diferenciais: hiperplasia linfoide, fibrose cística, doença de Crohn.']]};
 // Estudo de onde vem o valor mostrado e a faixa de idade que ele cobre.
 function fonte(o){
-  const p=partes(),ok=p&&p!==-1,m=ok?idade():0,h=Number($('altura').value);
+  const p=partes(),ok=p&&p!==-1,m=ok?idade():0,h=altura();
   const [e,i]={
     figado:()=>['Manteghinejad, Pediatr Radiol 2026 (4.611 crianças)','0 a 17 anos'],
     via:()=>['Feng, J Pediatr Gastroenterol Nutr 2017 (1.016 crianças)','0 a 17 anos'],
@@ -227,7 +233,7 @@ function fonte(o){
     ovario:()=>m<12?['Haber, Pediatr Radiol 1994 (178 meninas)','usada aqui no 1º ano']:['Kelsey, PLoS One 2013 (modelo que reúne 12 séries)','usada aqui de 1 a 18 anos'],
     utero:()=>m<12?['Haber, Pediatr Radiol 1994 (178 meninas)','usada aqui no 1º ano']:m<96?['de Vries, Eur J Endocrinol 2006 (corte para puberdade precoce)','usada aqui de 1 a 7 anos']:['Kelsey, PLoS One 2016 (1.418 medidas); comprimento: Martins, Radiol Bras 2009','usada aqui de 8 a 18 anos'],
     testiculo:()=>['Liu, Front Pediatr 2021 (1.664 meninos)','0 a 17 anos'],
-    piloro:()=>['Rohrschneider, Pediatr Radiol 1998','lactentes'],
+    piloro:()=>['Rohrschneider, Pediatr Radiol 1998','lactentes, até 1 ano'],
     apendice:()=>['Wiersma, Radiology 2005; Goldin, Pediatr Radiol 2011','2 a 15 anos']}[o]();
   return `<strong>Referência:</strong> ${e}.<br><strong>Idade:</strong> ${i}.`;
 }
@@ -246,11 +252,11 @@ function calc(){
     const r=BACO.find(r=>m<r[0]);if(!r)return 'Sem referência a partir de 18 anos';
     const [me,d]=sx==='f'?[r[1],r[2]]:[r[3],r[4]],v=tri(f(me-2*d),f(me),f(me+2*d));return {v,med:um('cm',pad(v))}});
   {
-    const nome='Rim (cada lado)',uso='maior diâmetro, cm',h=Number($('altura').value)||null,p=partes();
+    const nome='Rim (cada lado)',uso='maior diâmetro, cm',h=altura(),p=partes();
     const rim=(v,t='')=>monta('rim',nome,uso,v,t,lados('cm',pad(v)));
-    if(h>=50){
-      if(h>230)s+=falta('rim',nome,uso,'Confira a altura');
-      else if(p&&p!==-1&&idade()>=240)s+=falta('rim',nome,uso,'Sem referência a partir de 20 anos');
+    if(h!==null&&!(h>=25&&h<=230))s+=falta('rim',nome,uso,'Confira a altura');
+    else if(h>=50){
+      if(p&&p!==-1&&idade()>=240)s+=falta('rim',nome,uso,'Sem referência a partir de 20 anos');
       else{const k=[...RIM].reverse().find(r=>h>=r[0]);s+=rim(tri(f(k[1]/10),f(k[3]/10),f(k[2]/10)))}
     }else s+=orgao('rim',nome,uso,false,({m,rn})=>{
       const r=rn?RIMI[0]:RIMI.slice(1).find(r=>m<r[0]);if(!r)return 'Preencha a altura';
@@ -283,12 +289,15 @@ function calc(){
     if(anos>17)return 'Sem referência a partir de 18 anos';
     const v=tri(...TE[anos].map(x=>n2(x*.523/.71))),[lo,,hi]=v.map(x=>nv(x[1]));
     return {v,med:lados('mL',x=>x<lo?['Abaixo do normal',1]:x<=hi?['Normal',0]:anos<9&&x>=2?[PUB,1]:['Acima do normal',1])}});
-  s+=monta('piloro','Piloro','lactentes · mm',[['Parede, normal','&lt; 3'],['Canal, normal','&lt; 15']],'',[['p','Parede','mm',menor(3,'Espessada')],['c','Canal','mm',menor(15,'Alongado')]]);
+  if(!(idade()>=12))s+=monta('piloro','Piloro','lactentes · mm',[['Parede, normal','&lt; 3'],['Canal, normal','&lt; 15']],'',[['p','Parede','mm',menor(3,'Espessada')],['c','Canal','mm',menor(15,'Alongado')]]);
   s+=monta('apendice','Apêndice','diâmetro, mm',[['Normal até','6']],'',um('mm',x=>x<=6?['Normal',0]:x<7?['Duvidoso: ver gordura, fluxo e compressão',2]:['Aumentado: sugere apendicite',1]));
+  $('nova').hidden=!($('nasc').value||sx||$('altura').value||Object.values(MED).some(Boolean));
   $('res').innerHTML=dif(s);
   document.querySelectorAll('[data-med]').forEach(el=>{el.value=MED[el.id]||'';avalia(el)});
 }
-addEventListener('input',e=>{const el=e.target;if(el.dataset&&'med' in el.dataset){MED[el.id]=el.value;avalia(el)}else calc()});calc();
+addEventListener('input',e=>{const el=e.target;if(el.dataset&&'med' in el.dataset){MED[el.id]=el.value;avalia(el);$('nova').hidden=false}else calc()});
+$('nova').addEventListener('click',()=>{for(const i of ['nasc','sexo','altura'])$(i).value='';for(const k in MED)delete MED[k];ultimo='';calc();scrollTo(0,0);$('nasc').focus()});
+calc();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>

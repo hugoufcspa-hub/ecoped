@@ -1,5 +1,5 @@
 # Gera o site instalável (na raiz do repositório) a partir de fonte/app.html. Uso: python3 -I fonte/pwa.py  (precisa do Pillow)
-import re, base64, hashlib, json, os, urllib.request
+import re, base64, datetime, hashlib, json, os, urllib.request
 from PIL import Image, ImageFilter
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 t = open('fonte/app.html', encoding='utf-8').read()
@@ -33,7 +33,19 @@ cabeca = '''<title>EcoPed</title>
 <meta name="robots" content="noindex">'''
 t, n = re.subn(r'<title>.*?</title>', lambda m: cabeca, t, count=1)
 assert n == 1
-t = t.replace('</body>', "<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script>\n</body>")
+# versão nova: recarrega sozinho, mas só se nada estiver preenchido
+t = t.replace('</body>', """<script>
+if('serviceWorker' in navigator){
+  const s=navigator.serviceWorker,tinha=!!s.controller;
+  s.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})}));
+  s.addEventListener('controllerchange',()=>{if(tinha&&![...document.querySelectorAll('input,select')].some(e=>e.value))location.reload()});
+}
+</script>
+</body>""")
+hoje = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-3))).strftime('%d/%m/%Y')
+rodape = 'Os dados digitados não são enviados a nenhum servidor pela página.'
+assert t.count(rodape) == 1
+t = t.replace(rodape, rodape + ' Versão de ' + hoje + '.')
 # quadro de instalação: só no site, some quando o app já está instalado
 quadro = """<div class="card" id="instalar" hidden>
 <h2>Instalar no celular</h2>
@@ -94,11 +106,16 @@ json.dump({'name': 'EcoPed', 'short_name': 'EcoPed', 'description': 'Ecografia p
 
 arquivos = ['index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png']
 versao = hashlib.sha256(b''.join(open(a, 'rb').read() for a in arquivos)).hexdigest()[:10]
-# abre do cache (funciona sem internet) e busca a versão nova em segundo plano
+# a página vem da internet (versão mais nova); sem internet, ou se demorar 3 s, vem do cache
 open('sw.js', 'w').write("""const C='ecoped-%s',F=%s;
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('ecoped-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;
-  e.respondWith(caches.open(C).then(c=>c.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request))))});
+  const guardado=()=>caches.open(C).then(c=>c.match(e.request,{ignoreSearch:true}));
+  if(e.request.mode==='navigate'){
+    const rede=fetch(e.request.url,{cache:'no-cache'}).then(r=>r.ok?r:Promise.reject());
+    const espera=new Promise(ok=>setTimeout(ok,3000)).then(guardado).then(r=>r||rede);
+    e.respondWith(Promise.race([rede,espera]).catch(guardado).then(r=>r||Response.error()));return}
+  e.respondWith(guardado().then(r=>r||fetch(e.request)))});
 """ % (versao, json.dumps(['./'] + arquivos)))
 print('ok', versao, 'fontes:', len(fontes))

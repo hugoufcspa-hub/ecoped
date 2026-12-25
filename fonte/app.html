@@ -42,6 +42,7 @@ summary{font:800 1rem var(--titulo);cursor:pointer}
 .med{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:start}.med.um{grid-template-columns:1fr}
 .st{margin:6px 0 0;font-weight:800}.st:empty{display:none}.st.ok{color:var(--ok)}.st.ruim{color:var(--no)}.st.dep{color:var(--mut)}
 :root{--ok:#1c7a47}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ok:#7fd6a0}}:root[data-theme="dark"]{--ok:#7fd6a0}
+.ref{margin:10px 0 0;font-size:.8rem;color:var(--mut)}
 </style>
 </head>
 <body><main>
@@ -204,7 +205,20 @@ utero:[['Aumentado','puberdade precoce (central ou periférica, como McCune-Albr
 testiculo:[['Aumentado','puberdade precoce, orquiepididimite, torção aguda, leucemia ou linfoma, tumor, síndrome do X frágil.'],['Reduzido','criptorquidia, atrofia após torção ou cirurgia, síndrome de Klinefelter, hipogonadismo, varicocele.']],
 piloro:[['Espessado ou alongado','estenose hipertrófica do piloro. Diferencial: piloroespasmo, que muda durante o exame.']],
 apendice:[['Aumentado','apendicite. Diferenciais: hiperplasia linfoide, fibrose cística, doença de Crohn.']]};
-const dif=h=>h.replace(/(<section class="card orgao (\w+)">[\s\S]*?)<\/section>/g,(x,corpo,o)=>`${corpo}<details class="dif"><summary>Se alterado</summary>${PAT[o].map(([a,b])=>`<p><strong>${a}:</strong> ${b}</p>`).join('')}</details></section>`);
+// De onde vem o valor mostrado, conforme o órgão e a idade.
+function fonte(o){
+  const p=partes(),ok=p&&p!==-1,m=ok?idade():null,anos=ok?Math.floor(p.m/12):null,rn=ok&&p.m===0&&p.d<7;
+  const br='Referência brasileira: ',fora='Referência internacional: ',ra='Radiology Assistant';
+  if(o==='figado')return rn?fora+ra+'.':m<84?br+'Radiol Bras 2009, até 6 anos.':fora+ra+'. A brasileira só vai até 6 anos.';
+  if(o==='via')return fora+ra+'.';
+  if(o==='rim')return rn&&!(Number($('altura').value)>=50)?fora+ra+'.':fora+'Obrycki 2022, por altura.';
+  if(o==='tireoide')return m<36?br+'Radiol Bras 2021, até 3 anos.':fora+ra+', sem limite inferior. A brasileira só vai até 3 anos.';
+  if(o==='ovario')return m<12?fora+ra+'.':br+'Radiol Bras 2009 e tabela CEUS.';
+  if(o==='utero')return m<12?fora+ra+'.':anos<8?br+'PCDT 2022, Ministério da Saúde.':br+'Radiol Bras 2009.';
+  if(o==='testiculo')return m<12?fora+ra+'.':anos<9?br+'PCDT 2022 (4 mL no orquidômetro); o equivalente no ultrassom vem de estudo internacional.':fora+'Front Pediatr 2021, com limites estimados.';
+  return br+'tabela CEUS.';
+}
+const dif=h=>h.replace(/(<section class="card orgao (\w+)">[\s\S]*?)<\/section>/g,(x,corpo,o)=>`${corpo}${corpo.includes('class="falta"')?'':`<p class="ref">${fonte(o)}</p>`}<details class="dif"><summary>Se alterado</summary>${PAT[o].map(([a,b])=>`<p><strong>${a}:</strong> ${b}</p>`).join('')}</details></section>`);
 let ultimo='';
 function calc(){
   const n=$('nasc').value.length===10?$('nasc').value:'';if(ultimo&&n!==ultimo)for(const k in MED)delete MED[k];ultimo=n;

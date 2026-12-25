@@ -69,9 +69,6 @@ input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{o
 .mut{color:var(--mut);font-size:.84rem;margin:8px 0 0}a{color:var(--ac)}.no{color:var(--no)}
 summary{font:800 1rem var(--titulo);cursor:pointer}
 .dif{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.dif summary{font-size:.9rem;color:var(--c)}.dif p{margin:8px 0 0;font-size:.88rem}
-.med{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:start}.med.um{grid-template-columns:1fr}
-.st{margin:6px 0 0;font-weight:800}.st:empty{display:none}.st.ok{color:var(--ok)}.st.ruim{color:var(--no)}.st.dep{color:var(--mut)}
-:root{--ok:#1c7a47}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ok:#7fd6a0}}:root[data-theme="dark"]{--ok:#7fd6a0}
 .ref{margin:10px 0 0;font-size:.8rem;color:var(--mut)}
 </style>
 <style>
@@ -99,7 +96,7 @@ summary{font:800 1rem var(--titulo);cursor:pointer}
 <div class="campos">
 <label>Data de nascimento<input id="nasc" type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" autocomplete="off"></label>
 <label>Sexo<select id="sexo"><option value="">Escolha</option><option value="f">Feminino</option><option value="m">Masculino</option></select></label>
-<label>Altura (cm)<input id="altura" type="text" maxlength="6" inputmode="decimal" autocomplete="off"></label>
+<label>Altura em cm (só rim)<input id="altura" type="text" maxlength="6" inputmode="decimal" autocomplete="off"></label>
 <button type="button" id="nova" hidden>Nova criança</button>
 </div>
 <div id="o-idade" aria-live="polite"></div>
@@ -205,37 +202,12 @@ const valor=(r,v,c='')=>`<div class="${c}"><span>${r}</span><strong>${v}</strong
 function linha(cls,nome,uso,inf,esp,sup){return cartao(cls,nome,uso,`<div class="valores">${valor('Inferior',inf)}${valor('Esperado',esp,'esp')}${valor('Superior',sup)}</div><div class="faixa" aria-hidden="true"></div>`)}
 function falta(cls,nome,uso,motivo){return cartao(cls,nome,uso,`<p class="falta">${motivo}</p>`)}
 const n2=x=>x.toFixed(x<2?2:1).replace('.',',');
-// Campo "sua medida": cada regra recebe o número e devolve [texto, 0 normal | 1 alterado | 2 depende do estágio].
-const REGRAS={},MED={};
-const nv=s=>parseFloat(String(s).replace(/<[^>]*>/g,'').replace('&lt; ','').replace(',','.'));
-const faixa=(lo,hi)=>x=>x<lo?['Abaixo do normal',1]:x>hi?['Acima do normal',1]:['Normal',0];
-const ate=(hi,bom='Normal',ruim='Acima do normal')=>x=>x>hi?[ruim,1]:[bom,0];
-const menor=(lim,ruim,bom='Normal')=>x=>x>=lim?[ruim,1]:[bom,0];
-// Regra tirada dos próprios números mostrados no cartão.
-const pad=v=>v.length===3?faixa(nv(v[0][1]),nv(v[2][1])):ate(nv(v[v.length-1][1]),'Sem aumento');
-const um=(u,regra)=>[['v','Sua medida',u,regra]];
-const lados=(u,regra)=>[['d','Direito',u,regra],['e','Esquerdo',u,regra]];
-const PUB='Acima: pensar em puberdade precoce';
-function campos(cls,med){
-  if(!med)return '';
-  return `<div class="med${med.length===1?' um':''}">${med.map(([k,rot,u,regra])=>{const id=`x-${cls}-${k}`;REGRAS[id]=regra;
-    return `<div><label>${rot} (${u})<input id="${id}" data-med inputmode="decimal" autocomplete="off" placeholder="digite"></label><p class="st" id="${id}-st" aria-live="polite"></p></div>`}).join('')}</div>`;
-}
-function avalia(el){
-  const st=$(el.id+'-st'),t=el.value.trim().replace(',','.');
-  let r=['',''];
-  if(t)r=/^(\d+\.?\d*|\.\d+)$/.test(t)?REGRAS[el.id](Number(t)):['Confira o número',2];
-  st.textContent=r[0];st.className='st '+(['ok','ruim','dep'][r[1]]||'');
-  // medida alterada abre o quadro "Se alterado"
-  const sec=el.closest('section'),d=sec.querySelector('details.dif'),ruim=sec.querySelector('.st.ruim');
-  if(ruim&&!d.open){d.open=true;d.dataset.auto='1'}else if(!ruim&&d.dataset.auto){d.open=false;delete d.dataset.auto}
-}
 // Monta o cartão: v = lista de [rótulo, valor]; com três, o do meio é o esperado.
-function monta(cls,nome,uso,v,nota,med){
+function monta(cls,nome,uso,v,nota){
   const c=v.length===3?`<div class="valores">${v.map((x,i)=>valor(x[0],x[1],i===1?'esp':'')).join('')}</div><div class="faixa" aria-hidden="true"></div>`
     :v.length===2?`<div class="valores duas">${valor(v[0][0],v[0][1],'esp')}${valor(v[1][0],v[1][1],'alt')}</div>`
     :`<div class="valores"><div></div>${valor(v[0][0],v[0][1],'esp')}<div></div></div>`;
-  return cartao(cls,nome,uso,c+(nota?`<p class="mut">${nota}</p>`:'')+campos(cls,med));
+  return cartao(cls,nome,uso,c+(nota?`<p class="mut">${nota}</p>`:''));
 }
 const tri=(i,e,s)=>i==='–'?[['Esperado',e],['Superior',s]]:[['Inferior',i],['Esperado',e],['Superior',s]];
 const un=(v,u)=>`${v}<small> ${u}</small>`;
@@ -246,7 +218,7 @@ function orgao(cls,nome,uso,precisaSexo,fn){
   if(p===-1)return falta(cls,nome,uso,'Confira a data de nascimento');
   if(precisaSexo&&!sx)return falta(cls,nome,uso,'Escolha o sexo');
   const r=fn({m:idade(),meses:p.m,anos:Math.floor(p.m/12),exato:(p.m+p.d/30.44)/12,rn:p.m===0&&p.d<7,sx});
-  return typeof r==='string'?falta(cls,nome,uso,r):monta(cls,nome,r.u||uso,r.v,r.t,r.med);
+  return typeof r==='string'?falta(cls,nome,uso,r):monta(cls,nome,r.u||uso,r.v,r.t);
 }
 // Útero e ovário no primeiro ano: índice 0 = primeiro mês, 1 = de 2 a 11 meses.
 const bebe=(tab,m)=>{const [me,d]=tab[m<2?0:1];return {v:tri(me-2*d>0.05?f(me-2*d):'–',f(me),f(me+2*d))}};
@@ -281,65 +253,59 @@ function fonte(o){
   return `<strong>Referência:</strong> ${e}.<br><strong>Idade:</strong> ${i}.`;
 }
 const dif=h=>h.replace(/(<section class="card orgao (\w+)">[\s\S]*?)<\/section>/g,(x,corpo,o)=>`${corpo}${corpo.includes('class="falta"')?'':`<p class="ref">${fonte(o)}</p>`}<details class="dif"><summary>Se alterado</summary>${PAT[o].map(([a,b])=>`<p><strong>${a}:</strong> ${b}</p>`).join('')}</details></section>`);
-let ultimo='';
 function calc(){
-  const n=$('nasc').value.length===10?$('nasc').value:'';if(ultimo&&n!==ultimo)for(const k in MED)delete MED[k];ultimo=n;
   mostraIdade();
   const sx=$('sexo').value;let s='';
   s+=orgao('figado','Fígado','lobo direito, linha hemiclavicular, cm',false,({m})=>{
     const r=FIG.find(r=>m<r[0]);if(!r)return 'Sem referência a partir de 18 anos';
-    const v=tri(f(r[2]),f(r[1]),f(r[3]));return {v,med:um('cm',pad(v)),t:'<strong>Como medir:</strong> criança deitada, corte longitudinal na linha hemiclavicular (não é a axilar), do topo da cúpula até a ponta inferior do lobo direito.'}});
+    const v=tri(f(r[2]),f(r[1]),f(r[3]));return {v,t:'<strong>Como medir:</strong> criança deitada, corte longitudinal na linha hemiclavicular (não é a axilar), do topo da cúpula até a ponta inferior do lobo direito.'}});
   s+=orgao('via','Via biliar (colédoco)','diâmetro, mm',false,({m})=>{
-    const r=VIA.find(r=>m<r[0]);return r?{v:tri(f(r[2]),f(r[1]),f(r[3])),med:um('mm',ate(r[3],'Normal','Dilatada'))}:'Sem referência a partir de 18 anos'});
+    const r=VIA.find(r=>m<r[0]);return r?{v:tri(f(r[2]),f(r[1]),f(r[3]))}:'Sem referência a partir de 18 anos'});
   s+=orgao('baco','Baço','comprimento, cm',true,({m,sx})=>{
     const r=BACO.find(r=>m<r[0]);if(!r)return 'Sem referência a partir de 18 anos';
-    const [me,d]=sx==='f'?[r[1],r[2]]:[r[3],r[4]],v=tri(f(me-2*d),f(me),f(me+2*d));return {v,med:um('cm',pad(v))}});
+    const [me,d]=sx==='f'?[r[1],r[2]]:[r[3],r[4]],v=tri(f(me-2*d),f(me),f(me+2*d));return {v}});
   {
     const nome='Rim (cada lado)',uso='maior diâmetro, cm',h=altura(),p=partes();
-    const rim=(v,t='')=>monta('rim',nome,uso,v,t,lados('cm',pad(v)));
+    const rim=(v,t='')=>monta('rim',nome,uso,v,t);
     if(h!==null&&!(h>=25&&h<=230))s+=falta('rim',nome,uso,'Confira a altura');
     else if(h>=50){
       if(p&&p!==-1&&idade()>=240)s+=falta('rim',nome,uso,'Sem referência a partir de 20 anos');
       else{const k=[...RIM].reverse().find(r=>h>=r[0]);s+=rim(tri(f(k[1]/10),f(k[3]/10),f(k[2]/10)))}
     }else s+=orgao('rim',nome,uso,false,({m,rn})=>{
       const r=rn?RIMI[0]:RIMI.slice(1).find(r=>m<r[0]);if(!r)return 'Preencha a altura';
-      const v=tri(f(r[1]-2*r[2]),f(r[1]),f(r[1]+2*r[2]));return {v,t:h===null?'Com a altura o valor fica mais preciso.':'',med:lados('cm',pad(v))}});
+      const v=tri(f(r[1]-2*r[2]),f(r[1]),f(r[1]+2*r[2]));return {v,t:h===null?'Com a altura o valor fica mais preciso.':''}});
   }
-  s+=monta('pelve','Pelve renal','diâmetro AP, mm · após 48 h de vida',[['Normal','&lt; 10']],'',lados('mm',menor(10,'Dilatada')));
+  s+=monta('pelve','Pelve renal','diâmetro AP, mm · após 48 h de vida',[['Normal','&lt; 10']],'');
   s+=orgao('tireoide','Tireoide','volume total, mL',false,({m,anos,exato,sx})=>{
     const n=x=>x.toFixed(2).replace('.',',');
-    if(m<36){const v=tri(...(m<2?[.18,.35,.70]:[.30,.85,2.10]).map(n));return {v,med:um('mL',pad(v))}}
+    if(m<36){const v=tri(...(m<2?[.18,.35,.70]:[.30,.85,2.10]).map(n));return {v}}
     if(anos>19)return 'Sem referência a partir de 20 anos';
     if(!sx)return 'Escolha o sexo';
-    if(anos>=6&&anos<14){const v=tri(...TIR[sx][anos-6].map(f));return {v,med:um('mL',pad(v))}}
+    if(anos>=6&&anos<14){const v=tri(...TIR[sx][anos-6].map(f));return {v}}
     const r=TIRS[sx][anos],v=tri(...r.slice(0,3).map(f));
-    return {v,med:um('mL',pad(v)),t:`Cada lobo: direito até ${f(r[3])} mL; esquerdo até ${f(r[4])} mL.`}});
+    return {v,t:`Cada lobo: direito até ${f(r[3])} mL; esquerdo até ${f(r[4])} mL.`}});
   if(sx!=='m'){
     s+=orgao('ovario','Ovário (cada lado)','volume, mL',true,({m,anos,exato})=>{
-      if(m<12){const {v}=bebe(OVB,m);return {v,med:lados('mL',pad(v))}}
+      if(m<12){const {v}=bebe(OVB,m);return {v}}
       if(anos>18)return 'Sem referência a partir de 19 anos';
-      const v=tri(...entre(OV,exato/2).map(f)),[lo,,hi]=v.map(x=>nv(x[1]));
-      if(anos<8)return {v,med:lados('mL',x=>x<lo?['Abaixo do normal',1]:x>hi?[PUB,1]:['Normal',0])};
-      return {v,t:'Pré-púbere costuma ter até 3 mL; púbere, até 10 mL.',med:lados('mL',x=>x<lo?['Pequeno para a idade: normal se pré-púbere',2]:x<=hi?['Normal',0]:x<=10?['Grande para a idade: normal se púbere',2]:['Acima do normal',1])}});
+      return {v:tri(...entre(OV,exato/2).map(f)),t:anos<8?'':'Pré-púbere costuma ter até 3 mL; púbere, até 10 mL.'}});
     s+=orgao('utero','Útero','volume e comprimento',true,({m,anos,exato})=>{
-      if(m<12){const {v}=bebe(UTB,m);return {u:'volume, mL',v,med:um('mL',pad(v))}}
-      if(anos<8)return {v:[['Volume até',un('2,0','mL')],['Comprimento até',un('3,4','cm')]],t:'Tubular, sem endométrio visível.',med:[['v','Volume','mL',ate(2,'Normal',PUB)],['c','Comprimento','cm',ate(3.4,'Normal',PUB)]]};
+      if(m<12){const {v}=bebe(UTB,m);return {u:'volume, mL',v}}
+      if(anos<8)return {v:[['Volume até',un('2,0','mL')],['Comprimento até',un('3,4','cm')]],t:'Tubular, sem endométrio visível.'};
       if(anos>18)return 'Sem referência a partir de 19 anos';
-      const r=entre(UT,exato),lo=r[0]>=.05?nv(f(r[0])):0,hi=nv(f(r[2])),v=tri(lo?f(r[0]):'–',f(r[1]),f(r[2]));
-      return {u:'volume, mL',v,t:'Comprimento: pré-púbere até 4,5 cm; púbere, 5 a 8 cm.',med:[['v','Volume','mL',x=>x<lo?['Pequeno para a idade: normal se pré-púbere',2]:x>hi?['Acima do normal',1]:['Normal',0]],['c','Comprimento','cm',x=>x<=4.5?['Compatível com pré-púbere',2]:x<5?['Transição para púbere',2]:x<=8?['Compatível com púbere',2]:['Acima do normal',1]]]}});
+      const r=entre(UT,exato);
+      return {u:'volume, mL',v:tri(r[0]>=.05?f(r[0]):'–',f(r[1]),f(r[2])),t:'Comprimento: pré-púbere até 4,5 cm; púbere, 5 a 8 cm.'}});
   }
   if(sx!=='f')s+=orgao('testiculo','Testículo (cada lado)','volume, mL',true,({anos})=>{
     if(anos>17)return 'Sem referência a partir de 18 anos';
-    const v=tri(...TE[anos].map(x=>n2(x*.523/.71))),[lo,,hi]=v.map(x=>nv(x[1]));
-    return {v,med:lados('mL',x=>x<lo?['Abaixo do normal',1]:x<=hi?['Normal',0]:anos<9&&x>=2?[PUB,1]:['Acima do normal',1])}});
-  if(!(idade()>=12))s+=monta('piloro','Piloro','lactentes · mm',[['Parede, normal','&lt; 3'],['Canal, normal','&lt; 15']],'',[['p','Parede','mm',menor(3,'Espessada')],['c','Canal','mm',menor(15,'Alongado')]]);
-  s+=monta('apendice','Apêndice','diâmetro, mm',[['Normal até','6']],'',um('mm',x=>x<=6?['Normal',0]:x<7?['Duvidoso: ver gordura, fluxo e compressão',2]:['Aumentado: sugere apendicite',1]));
-  $('nova').hidden=!($('nasc').value||sx||$('altura').value||Object.values(MED).some(Boolean));
+    return {v:tri(...TE[anos].map(x=>n2(x*.523/.71)))}});
+  if(!(idade()>=12))s+=monta('piloro','Piloro','lactentes · mm',[['Parede, normal','&lt; 3'],['Canal, normal','&lt; 15']],'');
+  s+=monta('apendice','Apêndice','diâmetro, mm',[['Normal até','6']],'Entre 6 e 7 mm é duvidoso; 7 mm ou mais sugere apendicite.');
+  $('nova').hidden=!($('nasc').value||sx||$('altura').value);
   $('res').innerHTML=dif(s);
-  document.querySelectorAll('[data-med]').forEach(el=>{el.value=MED[el.id]||'';avalia(el)});
 }
-addEventListener('input',e=>{const el=e.target;if(el.dataset&&'med' in el.dataset){MED[el.id]=el.value;avalia(el);$('nova').hidden=false}else calc()});
-$('nova').addEventListener('click',()=>{for(const i of ['nasc','sexo','altura'])$(i).value='';for(const k in MED)delete MED[k];ultimo='';calc();scrollTo(0,0);$('nasc').focus()});
+addEventListener('input',calc);
+$('nova').addEventListener('click',()=>{for(const i of ['nasc','sexo','altura'])$(i).value='';calc();scrollTo(0,0);$('nasc').focus()});
 calc();
 </script>
 <script>
